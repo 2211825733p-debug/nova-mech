@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>NovaAI — Future Mech System</title>
+<style>
+:root{--bg:#05070B;--cyan:#00E5FF;--white:#F5F7FA}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSystemFont,sans-serif;overflow-x:hidden;color:var(--white);-webkit-font-smoothing:antialiased;min-height:500vh;touch-action:pan-y}
+
+/* ── Parallax wrapper + video ── */
+.parallax{position:fixed;inset:-16px;z-index:0;transition:none}
+#v{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--bg)}
+
+/* Particles & pulse canvases */
+#p{position:fixed;inset:0;z-index:2;pointer-events:none}
+.pulse-ring{position:fixed;inset:0;z-index:8;pointer-events:none}
+
+/* Phase flash */
+.phase-flash{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,229,255,.15) 100%);transition:opacity .15s ease-out}
+.phase-flash--fire{opacity:1;transition:opacity 0s}
+
+/* Overlays — reduced for quality */
+.scanlines{position:fixed;inset:0;pointer-events:none;z-index:10;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.012) 2px,rgba(0,0,0,.012) 4px)}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:11;background:radial-gradient(ellipse at center,transparent 55%,rgba(5,7,11,.45) 100%)}
+
+/* Bottom ambient glow */
+.ambient-glow{position:fixed;bottom:0;left:0;right:0;height:35vh;z-index:3;pointer-events:none;background:linear-gradient(to top,rgba(0,229,255,.06),transparent);transition:opacity .8s}
+
+/* ── Timeline ── */
+.timeline__step--clickable{pointer-events:auto;cursor:pointer}
+.timeline__step--clickable:hover .timeline__label{color:var(--cyan)}
+
+/* ── Nav ── */
+.nav{position:fixed;top:0;left:0;right:0;z-index:20;padding:20px 32px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.nav *{pointer-events:auto}
+.nav__logo{font-size:18px;font-weight:800;letter-spacing:4px;color:var(--white);text-decoration:none;text-shadow:0 0 20px rgba(0,229,255,.4)}
+.nav__links{display:flex;gap:28px;list-style:none}
+.nav__links a{font-size:11px;font-weight:500;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.55);text-decoration:none;transition:color .3s}
+.nav__links a:hover{color:var(--cyan)}
+
+/* ── Hero text ── */
+.hero-text{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;text-align:center}
+.hero-text__main{font-size:clamp(28px,5vw,56px);font-weight:900;letter-spacing:-1px;line-height:1.1;text-shadow:0 0 60px rgba(0,229,255,.3)}
+.hero-text__sub{font-size:clamp(13px,2vw,18px);font-weight:400;letter-spacing:4px;color:rgba(245,247,250,.5);margin-top:12px;text-transform:uppercase}
+.hero-text__phase{font-size:11px;font-weight:600;letter-spacing:6px;color:var(--cyan);margin-top:24px;text-transform:uppercase;transition:all .5s}
+
+/* ── HUD bar ── */
+.hud-bar{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;display:flex;gap:32px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 28px;backdrop-filter:blur(16px)}
+.hud-item{text-align:center}
+.hud-item__value{font-size:13px;font-weight:700;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 10px rgba(0,229,255,.3)}
+.hud-item__label{font-size:8px;font-weight:500;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.35);margin-top:2px}
+
+/* ── Timeline sidebar ── */
+.timeline{position:fixed;right:32px;top:50%;transform:translateY(-50%);z-index:15;pointer-events:none;display:flex;flex-direction:column;gap:24px}
+.timeline__step{display:flex;align-items:center;gap:12px;opacity:.3;transition:opacity .5s}
+.timeline__step--active{opacity:1}
+.timeline__dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);transition:all .5s}
+.timeline__step--active .timeline__dot{width:8px;height:8px;box-shadow:0 0 16px var(--cyan)}
+.timeline__label{font-size:9px;font-weight:600;letter-spacing:2px;color:rgba(255,255,255,.6);white-space:nowrap}
+
+/* ── Scroll hint ── */
+.scroll-hint{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;font-size:9px;font-weight:500;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.3);transition:opacity .5s;display:flex;flex-direction:column;align-items:center;gap:8px}
+.scroll-hint__arrow{width:20px;height:20px;border-right:1px solid rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.3);transform:rotate(45deg);animation:scrollBounce 2s ease infinite}
+@keyframes scrollBounce{0%,100%{transform:rotate(45deg) translateY(0)}50%{transform:rotate(45deg) translateY(6px)}}
+
+/* ── Progress bar ── */
+.progress-bar{position:fixed;top:0;left:0;height:2px;z-index:30;pointer-events:none;background:var(--cyan);box-shadow:0 0 8px var(--cyan);transition:width .15s ease-out}
+
+/* ── Loading ── */
+#loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .6s}
+#loading.hidden{opacity:0;pointer-events:none}
+.loader__ring{width:48px;height:48px;border:2px solid rgba(0,229,255,.2);border-top-color:var(--cyan);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader__text{font-size:11px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:rgba(0,229,255,.7)}
+
+/* ── Keyboard hint ── */
+.kb-hint{position:fixed;bottom:60px;right:32px;z-index:15;pointer-events:none;font-size:8px;letter-spacing:2px;color:rgba(255,255,255,.2);display:flex;gap:8px;align-items:center}
+.kb-hint kbd{display:inline-block;padding:2px 7px;border:1px solid rgba(255,255,255,.15);border-radius:3px;font-size:9px;font-family:inherit}
+
+@media(max-width:768px){
+  .timeline{right:4px;gap:12px}.timeline__label{font-size:6px;letter-spacing:1px}.timeline__step{gap:6px}
+  .hud-bar{gap:10px;padding:8px 12px;bottom:60px;border-radius:8px}.hud-item__value{font-size:10px}.hud-item__label{font-size:7px}
+  .nav{padding:12px 14px}.nav__links{gap:10px}.nav__links a{font-size:8px;letter-spacing:1px}.nav__logo{font-size:14px;letter-spacing:2px}
+  .kb-hint{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="loader__ring"></div><div class="loader__text">System Booting</div></div>
+
+<!-- Parallax wrapper — video renders natively here -->
+<div class="parallax" id="parallax">
+  <video id="v" preload="auto" muted playsinline crossorigin="anonymous">
+    <source src="robot.mp4" type="video/mp4">
+  </video>
+</div>
+
+<canvas id="p"></canvas>
+<div class="phase-flash" id="phaseFlash"></div>
+
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="ambient-glow" id="ambientGlow"></div>
+<canvas class="pulse-ring" id="pulseCanvas"></canvas>
+<div class="progress-bar" id="progressBar"></div>
+
+<nav class="nav">
+  <a href="#" class="nav__logo">◆ NOVAAI</a>
+  <ul class="nav__links">
+    <li><a href="#">Model</a></li><li><a href="#">System</a></li>
+    <li><a href="#">Technology</a></li><li><a href="#">Contact</a></li>
+  </ul>
+</nav>
+
+<div class="hero-text" id="heroText">
+  <div class="hero-text__main">FUTURE MECH SYSTEM</div>
+  <div class="hero-text__sub">AI Robot Platform</div>
+  <div class="hero-text__phase" id="phaseText">SYSTEM OFFLINE</div>
+</div>
+
+<div class="hud-bar">
+  <div class="hud-item"><div class="hud-item__value">NX-07</div><div class="hud-item__label">Model</div></div>
+  <div class="hud-item"><div class="hud-item__value" id="hudStatus">OFFLINE</div><div class="hud-item__label">Status</div></div>
+  <div class="hud-item"><div class="hud-item__value" id="hudPower">12%</div><div class="hud-item__label">Power</div></div>
+  <div class="hud-item"><div class="hud-item__value" id="hudCore">IDLE</div><div class="hud-item__label">AI Core</div></div>
+</div>
+
+<div class="timeline" id="timeline">
+  <div class="timeline__step" data-step="0"><div class="timeline__dot"></div><span class="timeline__label">01 INIT</span></div>
+  <div class="timeline__step" data-step="1"><div class="timeline__dot"></div><span class="timeline__label">02 AWAKEN</span></div>
+  <div class="timeline__step" data-step="2"><div class="timeline__dot"></div><span class="timeline__label">03 ARMOR</span></div>
+  <div class="timeline__step" data-step="3"><div class="timeline__dot"></div><span class="timeline__label">04 FLIGHT</span></div>
+  <div class="timeline__step" data-step="4"><div class="timeline__dot"></div><span class="timeline__label">05 FUTURE</span></div>
+</div>
+
+<div class="scroll-hint" id="scrollHint">
+  SCROLL TO ACTIVATE
+  <div class="scroll-hint__arrow"></div>
+</div>
+
+<div class="kb-hint"><kbd>↑</kbd> <kbd>↓</kbd> to navigate</div>
+
+<script>
+(function(){
+  /* ═══ DOM ═══ */
+  const video=document.getElementById('v');
+  const particlesCanvas=document.getElementById('p');
+  const pCtx=particlesCanvas.getContext('2d');
+  const pulseCanvas=document.getElementById('pulseCanvas');
+  const puCtx=pulseCanvas.getContext('2d');
+  const parallax=document.getElementById('parallax');
+  const phaseFlash=document.getElementById('phaseFlash');
+  const loading=document.getElementById('loading');
+  const progressBar=document.getElementById('progressBar');
+  const domPhase=document.getElementById('phaseText');
+  const domHeroMain=document.querySelector('.hero-text__main');
+  const domHeroSub=document.querySelector('.hero-text__sub');
+  const domStatus=document.getElementById('hudStatus');
+  const domPower=document.getElementById('hudPower');
+  const domCore=document.getElementById('hudCore');
+  const domHint=document.getElementById('scrollHint');
+  const domTimeline=document.getElementById('timeline');
+  const ambientGlow=document.getElementById('ambientGlow');
+
+  const PHASES=[
+    {hero:'FUTURE MECH SYSTEM', sub:'AI Robot Platform',  name:'SYSTEM OFFLINE',      status:'OFFLINE', power:'12%', core:'IDLE',    step:0},
+    {hero:'NEURAL LINK ACTIVE', sub:'Systems Initializing',name:'SYSTEM INITIALIZING', status:'BOOTING', power:'34%', core:'LOADING', step:1},
+    {hero:'AI CORE ONLINE',     sub:'Cognitive Matrix Engaged',name:'AI CORE ACTIVATED',status:'ONLINE', power:'67%', core:'ACTIVE',  step:2},
+    {hero:'FULL ARMOR DEPLOYED',sub:'Weapons Systems Ready',name:'FULL ARMOR MODE',   status:'ARMED',  power:'89%', core:'OPTIMAL', step:3},
+    {hero:'THE FUTURE IS HERE', sub:'Mech System Operational',name:'THE FUTURE HAS ARRIVED',status:'READY',power:'98%', core:'MAXIMUM',step:4},
+  ];
+
+  /* ═══ State ═══ */
+  let scrollProgress=0,displayProgress=0,currentPhase=-1;
+  let videoReady=false,canvasW,canvasH,lastTickTime=performance.now(),seeking=false;
+  let mouseX=window.innerWidth/2,mouseY=window.innerHeight/2;
+  let targetMouseX=mouseX,targetMouseY=mouseY;
+  let mouseOnCanvas=false;
+
+  /* ═══ 1. RESIZE ═══ */
+  function resizeAll(){
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    canvasW=window.innerWidth;canvasH=window.innerHeight;
+    [particlesCanvas,pulseCanvas].forEach(c=>{
+      c.width=canvasW*dpr;c.height=canvasH*dpr;
+      c.style.width=canvasW+'px';c.style.height=canvasH+'px';
+    });
+    pCtx.setTransform(dpr,0,0,dpr,0,0);
+    puCtx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize',resizeAll);
+  resizeAll();
+
+  /* ═══ 2. VIDEO ═══ */
+  video.addEventListener('loadedmetadata',()=>{
+    videoReady=true;
+    loading.classList.add('hidden');
+    video.currentTime=0.001;
+    video.pause();
+  });
+  video.addEventListener('seeked',()=>{seeking=false});
+  setTimeout(()=>{if(!videoReady)loading.classList.add('hidden')},4000);
+
+  /* ═══ 3. MOUSE PARALLAX ═══ */
+  function onMouseMove(e){targetMouseX=e.clientX;targetMouseY=e.clientY;mouseOnCanvas=true}
+  function onMouseLeave(){mouseOnCanvas=false}
+  window.addEventListener('mousemove',onMouseMove,{passive:true});
+  window.addEventListener('mouseleave',onMouseLeave);
+
+  function updateParallax(){
+    const lerpM=0.08;
+    mouseX+=(targetMouseX-mouseX)*lerpM;
+    mouseY+=(targetMouseY-mouseY)*lerpM;
+    const dx=(mouseX-canvasW/2)/canvasW,dy=(mouseY-canvasH/2)/canvasH;
+    const intensity=12;
+    parallax.style.transform=`translate(${dx*intensity}px,${dy*intensity}px)`;
+    parallax.style.transition=mouseOnCanvas?'none':'transform .8s ease-out';
+  }
+
+  /* ═══ 4. PHASE FLASH ═══ */
+  let flashTimer=null;
+  function triggerPhaseFlash(){
+    phaseFlash.classList.add('phase-flash--fire');
+    if(flashTimer)clearTimeout(flashTimer);
+    flashTimer=setTimeout(()=>phaseFlash.classList.remove('phase-flash--fire'),120);
+  }
+
+  /* ═══ 5. HUD + GLITCH ═══ */
+  let glitchTimer=null;
+  function glitchText(el,finalText){
+    const chars='!@#$%^&*<>?/\\[]{}|_=+-0123456789';
+    let iter=0;const max=10;
+    if(glitchTimer)clearInterval(glitchTimer);
+    glitchTimer=setInterval(()=>{
+      let t='';
+      for(let i=0;i<finalText.length;i++){
+        if(iter>=max||Math.random()<iter/max)t+=finalText[i];
+        else t+=chars[Math.floor(Math.random()*chars.length)];
+      }
+      el.textContent=t;iter++;
+      if(iter>max){clearInterval(glitchTimer);el.textContent=finalText}
+    },30);
+  }
+
+  function updateHUD(phaseIdx){
+    if(phaseIdx===currentPhase)return;
+    if(currentPhase!==-1)triggerPhaseFlash();
+    currentPhase=phaseIdx;
+    const p=PHASES[phaseIdx];
+    glitchText(domHeroMain,p.hero);
+    glitchText(domHeroSub,p.sub);
+    glitchText(domPhase,p.name);
+    domStatus.textContent=p.status;
+    domPower.textContent=p.power;
+    domCore.textContent=p.core;
+    Array.from(domTimeline.children).forEach((el,i)=>{
+      el.classList.toggle('timeline__step--active',i===p.step);
+    });
+    domHint.style.opacity=phaseIdx>=2?'0':'1';
+  }
+
+  /* ═══ 6. SCROLL ═══ */
+  function updateScrollProgress(){
+    const max=document.documentElement.scrollHeight-window.innerHeight;
+    scrollProgress=max>0?Math.max(0,Math.min(1,window.scrollY/max)):0;
+    progressBar.style.width=(scrollProgress*100)+'%';
+    updateHUD(Math.min(4,Math.floor(scrollProgress*5)));
+  }
+  window.addEventListener('scroll',updateScrollProgress,{passive:true});
+
+  /* ═══ 7. KEYBOARD ═══ */
+  let kbScrollTarget=0,kbScrolling=false;
+  function onKeyDown(e){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      const max=document.documentElement.scrollHeight-window.innerHeight;
+      const step=max/20;
+      if(e.key==='ArrowDown')kbScrollTarget=Math.min(max,kbScrollTarget+step);
+      else kbScrollTarget=Math.max(0,kbScrollTarget-step);
+      kbScrolling=true;
+    }
+  }
+  window.addEventListener('keydown',onKeyDown);
+
+  function updateKeyboardScroll(){
+    if(!kbScrolling)return;
+    const current=window.scrollY,diff=kbScrollTarget-current;
+    if(Math.abs(diff)<1){kbScrolling=false;return}
+    window.scrollTo({top:current+diff*0.25,behavior:'instant'});
+    if(Math.abs(diff)<2)kbScrolling=false;
+  }
+
+  /* ═══ 8. TOUCH ═══ */
+  let touchStartY=0;
+  function onTouchStart(e){if(e.touches.length===1)touchStartY=e.touches[0].clientY}
+  function onTouchMove(e){if(e.touches.length===1&&kbScrolling)kbScrolling=false}
+  window.addEventListener('touchstart',onTouchStart,{passive:true});
+  window.addEventListener('touchmove',onTouchMove,{passive:true});
+
+  /* ═══ 9. FLOATING PARTICLES ═══ */
+  const particles=[];
+  const MAX_PARTICLES=120;
+
+  function spawnParticle(){
+    if(particles.length>=MAX_PARTICLES)return;
+    particles.push({
+      x:Math.random()*canvasW,y:canvasH+10,
+      vx:(Math.random()-.5)*0.4,vy:-(0.3+Math.random()*0.8),
+      r:0.6+Math.random()*1.8,life:1,
+      decay:0.001+Math.random()*0.004,alpha:0.3+Math.random()*0.5,
+    });
+  }
+
+  function updateParticles(dt,progress){
+    const spawnRate=0.15+progress*0.6;
+    if(Math.random()<spawnRate)spawnParticle();
+    pCtx.clearRect(0,0,canvasW,canvasH);
+
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];
+      const mdx=p.x-mouseX,mdy=p.y-mouseY;
+      const mdist=Math.sqrt(mdx*mdx+mdy*mdy);
+      if(mdist<120&&mouseOnCanvas){
+        const force=(1-mdist/120)*2;
+        p.vx+=(mdx/mdist)*force*dt*60;p.vy+=(mdy/mdist)*force*dt*60;
+      }
+      p.vx*=0.995;p.vy*=0.995;
+      p.x+=p.vx*dt*60;p.y+=p.vy*dt*60;p.life-=p.decay;
+      if(p.life<=0||p.y<-20||p.x<-20||p.x>canvasW+20){particles.splice(i,1);continue}
+
+      const alpha=p.alpha*p.life*Math.min(1,progress*2+0.1);
+      pCtx.beginPath();pCtx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      pCtx.fillStyle=`rgba(0,229,255,${alpha})`;pCtx.fill();
+      pCtx.beginPath();pCtx.arc(p.x,p.y,p.r*3,0,Math.PI*2);
+      pCtx.fillStyle=`rgba(0,229,255,${alpha*0.2})`;pCtx.fill();
+    }
+
+    // Energy network connections
+    for(let i=0;i<particles.length;i++){
+      for(let j=i+1;j<particles.length;j++){
+        const dx=particles[i].x-particles[j].x,dy=particles[i].y-particles[j].y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<65){
+          const la=(1-dist/65)*0.1*Math.min(1,progress*2+0.1);
+          pCtx.beginPath();pCtx.moveTo(particles[i].x,particles[i].y);
+          pCtx.lineTo(particles[j].x,particles[j].y);
+          pCtx.strokeStyle=`rgba(0,229,255,${la})`;pCtx.lineWidth=0.3;pCtx.stroke();
+        }
+      }
+    }
+  }
+
+  /* ═══ 10. TIMELINE CLICKS ═══ */
+  domTimeline.querySelectorAll('.timeline__step').forEach(el=>{
+    el.classList.add('timeline__step--clickable');
+    el.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      const step=parseInt(el.dataset.step);
+      const targetProgress=(step+0.5)/5;
+      const max=document.documentElement.scrollHeight-window.innerHeight;
+      window.scrollTo({top:targetProgress*max,behavior:'smooth'});
+    });
+  });
+
+  /* ═══ 11. DOUBLE-CLICK PULSE ═══ */
+  const pulses=[];
+  function onDblClick(e){
+    pulses.push({x:e.clientX,y:e.clientY,r:0,maxR:280,alpha:0.45,decay:0.012});
+    setTimeout(()=>pulses.push({x:e.clientX,y:e.clientY,r:0,maxR:180,alpha:0.3,decay:0.018}),80);
+  }
+  window.addEventListener('dblclick',onDblClick);
+
+  function drawPulses(){
+    puCtx.clearRect(0,0,canvasW,canvasH);
+    for(let i=pulses.length-1;i>=0;i--){
+      const p=pulses[i];
+      p.r+=(p.maxR-p.r)*0.06;p.alpha-=p.decay;
+      if(p.alpha<=0){pulses.splice(i,1);continue}
+      puCtx.beginPath();puCtx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      puCtx.strokeStyle=`rgba(0,229,255,${p.alpha})`;puCtx.lineWidth=1.5;puCtx.stroke();
+      puCtx.beginPath();puCtx.arc(p.x,p.y,p.r*0.7,0,Math.PI*2);
+      puCtx.strokeStyle=`rgba(0,229,255,${p.alpha*0.5})`;puCtx.lineWidth=3;puCtx.stroke();
+    }
+  }
+
+  /* ═══ MAIN LOOP ═══ */
+  function tick(now){
+    requestAnimationFrame(tick);
+    const dt=Math.max(0.001,Math.min(0.1,(now-lastTickTime)/1000));
+    lastTickTime=now;
+
+    updateScrollProgress();
+    updateKeyboardScroll();
+
+    const gap=scrollProgress-displayProgress;
+    displayProgress+=gap*0.1;
+    if(Math.abs(gap)<0.0005)displayProgress=scrollProgress;
+
+    updateParallax();
+    updateParticles(dt,displayProgress);
+    drawPulses();
+    ambientGlow.style.opacity=0.3+displayProgress*0.7;
+
+    // Video — native GPU playback, no canvas middleman
+    if(!videoReady||!video.duration)return;
+    const duration=video.duration;
+    const desiredTime=displayProgress*duration;
+    const currentTime=video.currentTime;
+    const timeDiff=desiredTime-currentTime;
+
+    if(Math.abs(timeDiff)<0.015){
+      if(!video.paused)video.pause();
+    }else if(timeDiff>0){
+      // FORWARD: native playback (GPU hardware decoded, zero quality loss)
+      const neededRate=timeDiff/dt;
+      video.playbackRate=Math.max(0.125,Math.min(4,neededRate));
+      if(video.paused)video.play().catch(()=>{});
+    }else{
+      // BACKWARD: seek (rare)
+      if(!video.paused)video.pause();
+      if(!seeking){seeking=true;video.currentTime=desiredTime;}
+    }
+  }
+
+  /* ═══ BOOT ═══ */
+  currentPhase=0;
+  updateScrollProgress();
+  requestAnimationFrame(tick);
+
+  console.log('%c🚀 NovaAI %c| %cNative Video Engine — GPU Direct Render',
+    'color:#00e5ff;font-size:14px','color:#fff','color:#888');
+})();
+</script>
+</body>
+</html>
