@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>NovaAI — Future Mech System</title>
 <style>
 :root{--bg:#05070B;--cyan:#00E5FF;--white:#F5F7FA}
@@ -80,10 +80,46 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
 .kb-hint kbd{display:inline-block;padding:2px 7px;border:1px solid rgba(255,255,255,.15);border-radius:3px;font-size:9px;font-family:inherit}
 
 @media(max-width:768px){
-  .timeline{right:4px;gap:12px}.timeline__label{font-size:6px;letter-spacing:1px}.timeline__step{gap:6px}
-  .hud-bar{gap:10px;padding:8px 12px;bottom:60px;border-radius:8px}.hud-item__value{font-size:10px}.hud-item__label{font-size:7px}
-  .nav{padding:12px 14px}.nav__links{gap:10px}.nav__links a{font-size:8px;letter-spacing:1px}.nav__logo{font-size:14px;letter-spacing:2px}
+  /* Mobile body — taller for better scroll granularity on touch */
+  body{min-height:700vh}
+  .parallax{inset:-6px}
+  /* Timeline — compact, left side to avoid thumb zone */
+  .timeline{right:auto;left:8px;gap:8px}
+  .timeline__step{gap:4px;flex-direction:row-reverse}
+  .timeline__label{font-size:7px;letter-spacing:1px}
+  .timeline__dot{width:5px;height:5px}
+  .timeline__step--active .timeline__dot{width:7px;height:7px}
+  /* HUD — bottom bar wrapped */
+  .hud-bar{gap:8px;padding:8px 10px;bottom:50px;border-radius:8px;flex-wrap:wrap;justify-content:center}
+  .hud-item__value{font-size:10px;letter-spacing:1px}
+  .hud-item__label{font-size:6px;letter-spacing:1px}
+  /* Nav — minimal */
+  .nav{padding:10px 12px}
+  .nav__links{gap:10px}
+  .nav__links a{font-size:8px;letter-spacing:1px}
+  .nav__logo{font-size:13px;letter-spacing:2px}
+  /* Hero text */
+  .hero-text__main{font-size:clamp(20px,6vw,40px);letter-spacing:-0.5px}
+  .hero-text__sub{font-size:clamp(10px,3vw,14px);letter-spacing:2px}
+  .hero-text__phase{font-size:9px;letter-spacing:3px}
+  /* Scroll hint */
+  .scroll-hint{bottom:20px;font-size:7px;letter-spacing:2px}
   .kb-hint{display:none}
+  /* Vignette softer on mobile */
+  .vignette{background:radial-gradient(ellipse at center,transparent 60%,rgba(5,7,11,.35) 100%)}
+  /* Scanlines thinner */
+  .scanlines{background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.006) 2px,rgba(0,0,0,.006) 4px)}
+}
+@media(max-width:400px){
+  body{min-height:900vh}
+  .timeline{left:2px;gap:4px}
+  .timeline__label{font-size:5px}
+  .hud-bar{gap:4px;padding:6px 6px;bottom:40px}
+  .hud-item__value{font-size:9px}
+  .hud-item__label{font-size:5px}
+  .hero-text__main{font-size:clamp(16px,5vw,32px)}
+  .hero-text__sub{font-size:clamp(8px,2.5vw,11px)}
+  .hero-text__phase{font-size:8px;letter-spacing:2px}
 }
 </style>
 </head>
@@ -93,7 +129,7 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
 
 <!-- Parallax wrapper — video renders natively here -->
 <div class="parallax" id="parallax">
-  <video id="v" preload="auto" muted playsinline crossorigin="anonymous">
+  <video id="v" preload="auto" muted playsinline webkit-playsinline x5-video-player-type="h5" x5-video-player-fullscreen="true" crossorigin="anonymous">
     <source src="robot.mp4" type="video/mp4">
   </video>
 </div>
@@ -179,6 +215,10 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
   let mouseX=window.innerWidth/2,mouseY=window.innerHeight/2;
   let targetMouseX=mouseX,targetMouseY=mouseY;
   let mouseOnCanvas=false;
+  const isMobile=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||window.innerWidth<768;
+  const MAX_PARTICLES=isMobile?50:120;
+  const DO_CONNECTIONS=!isMobile;
+  const DO_PARALLAX=!isMobile;
 
   /* ═══ 1. RESIZE ═══ */
   function resizeAll(){
@@ -211,6 +251,7 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
   window.addEventListener('mouseleave',onMouseLeave);
 
   function updateParallax(){
+    if(!DO_PARALLAX)return;
     const lerpM=0.08;
     mouseX+=(targetMouseX-mouseX)*lerpM;
     mouseY+=(targetMouseY-mouseY)*lerpM;
@@ -295,14 +336,29 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
 
   /* ═══ 8. TOUCH ═══ */
   let touchStartY=0;
-  function onTouchStart(e){if(e.touches.length===1)touchStartY=e.touches[0].clientY}
-  function onTouchMove(e){if(e.touches.length===1&&kbScrolling)kbScrolling=false}
+  function onTouchStart(e){
+    if(e.touches.length===1){
+      touchStartY=e.touches[0].clientY;
+      // Track touch for particle interaction
+      targetMouseX=e.touches[0].clientX;
+      targetMouseY=e.touches[0].clientY;
+      mouseOnCanvas=true;
+    }
+  }
+  function onTouchMove(e){
+    if(e.touches.length===1){
+      targetMouseX=e.touches[0].clientX;
+      targetMouseY=e.touches[0].clientY;
+      if(kbScrolling)kbScrolling=false;
+    }
+  }
+  function onTouchEnd(){mouseOnCanvas=false}
   window.addEventListener('touchstart',onTouchStart,{passive:true});
   window.addEventListener('touchmove',onTouchMove,{passive:true});
+  window.addEventListener('touchend',onTouchEnd,{passive:true});
 
   /* ═══ 9. FLOATING PARTICLES ═══ */
   const particles=[];
-  const MAX_PARTICLES=120;
 
   function spawnParticle(){
     if(particles.length>=MAX_PARTICLES)return;
@@ -338,7 +394,8 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
       pCtx.fillStyle=`rgba(0,229,255,${alpha*0.2})`;pCtx.fill();
     }
 
-    // Energy network connections
+    // Energy network connections (desktop only — too heavy on mobile)
+    if(DO_CONNECTIONS){
     for(let i=0;i<particles.length;i++){
       for(let j=i+1;j<particles.length;j++){
         const dx=particles[i].x-particles[j].x,dy=particles[i].y-particles[j].y;
@@ -350,6 +407,7 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
           pCtx.strokeStyle=`rgba(0,229,255,${la})`;pCtx.lineWidth=0.3;pCtx.stroke();
         }
       }
+    }
     }
   }
 
@@ -426,6 +484,23 @@ body{background:var(--bg);font-family:'Inter','SF Pro',-apple-system,BlinkMacSys
   }
 
   /* ═══ BOOT ═══ */
+  // Mobile: change scroll hint text
+  if(isMobile){
+    domHint.textContent='SWIPE TO ACTIVATE';
+  }
+  // Mobile video needs user gesture to start — tap anywhere to kickstart
+  if(isMobile){
+    const kickstart=()=>{
+      if(videoReady&&video.paused){
+        video.play().catch(()=>{});
+        video.pause();
+      }
+      document.removeEventListener('touchstart',kickstart);
+      document.removeEventListener('click',kickstart);
+    };
+    document.addEventListener('touchstart',kickstart,{once:true});
+    document.addEventListener('click',kickstart,{once:true});
+  }
   currentPhase=0;
   updateScrollProgress();
   requestAnimationFrame(tick);
